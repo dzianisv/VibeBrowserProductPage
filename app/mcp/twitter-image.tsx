@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 
-export const alt = 'Vibe MCP Server - Browser Automation for AI Agents'
+export const alt = 'Vibe Browser for Agents - Real Browser MCP'
 export const size = {
   width: 1200,
   height: 630,
@@ -37,7 +37,7 @@ export default async function Image() {
           }}
         >
           <span style={{ color: '#8ab4f8', fontSize: '18px', fontWeight: 600 }}>
-            Vibe MCP Server
+            Vibe Browser for Agents
           </span>
         </div>
 
@@ -101,7 +101,7 @@ export default async function Image() {
             gap: '12px',
           }}
         >
-          <span style={{ color: '#81c995', fontSize: '16px', fontFamily: 'monospace' }}>npx @vibebrowser/mcp</span>
+          <span style={{ color: '#81c995', fontSize: '16px', fontFamily: 'monospace' }}>vibebrowser-mcp • vibe-mcp</span>
         </div>
       </div>
     ),
