@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 
-export const alt = 'Vibe Browser for Agents - Real Browser MCP'
+export const alt = 'Vibe Browser for Agents - Hosted Remote MCP (Streamable HTTP)'
 export const size = {
   width: 1200,
   height: 630,
@@ -84,11 +84,11 @@ export default async function Image() {
             fontSize: '20px',
           }}
         >
-          <span>Multi-agent</span>
+          <span>Hosted</span>
           <span style={{ color: '#3c4043' }}>|</span>
-          <span>25+ tools</span>
+          <span>Streamable HTTP</span>
           <span style={{ color: '#3c4043' }}>|</span>
-          <span>Open source MCP</span>
+          <span>No local process</span>
         </div>
 
         {/* Bottom */}
@@ -101,7 +101,7 @@ export default async function Image() {
             gap: '12px',
           }}
         >
-          <span style={{ color: '#81c995', fontSize: '16px', fontFamily: 'monospace' }}>vibebrowser-mcp • vibe-mcp</span>
+          <span style={{ color: '#81c995', fontSize: '16px', fontFamily: 'monospace' }}>relay.api.vibebrowser.app</span>
         </div>
       </div>
     ),

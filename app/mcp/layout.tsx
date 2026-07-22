@@ -9,15 +9,17 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.vibebrowser.app'),
-  title: 'Vibe Browser for Agents | Real Browser MCP',
-  description: 'Connect Claude Code, Cursor, Codex, VS Code, OpenCode, and other MCP agents to your real browser. Published npm binaries: vibebrowser-mcp and vibe-mcp. Multi-agent relay, Google Workspace, skills, and a secrets vault.',
+  title: 'Vibe Browser for Agents | Hosted Remote MCP (Streamable HTTP)',
+  description: 'Connect Claude Code, Codex CLI, GitHub Copilot, Cursor, OpenCode, and other Streamable HTTP MCP clients to your real browser over a hosted relay endpoint. No local install, no port forwarding, no VPN.',
   keywords: [
     // Primary MCP keywords
     'browser mcp server',
     'browser mcp',
     'mcp browser automation',
     'model context protocol browser',
-    'mcp server chrome',
+    'remote mcp server',
+    'hosted mcp server',
+    'streamable http mcp',
     'browser automation mcp',
 
     // Competitor / alternative keywords
@@ -33,35 +35,31 @@ export const metadata: Metadata = {
     'mcp server for chrome',
 
     // Agent-specific keywords
-    'claude browser control',
-    'cursor browser automation',
-    'vscode browser mcp',
-    'copilot browser control',
-    'windsurf browser mcp',
-    'opencode browser mcp',
-    'claude code browser',
-    'gemini cli browser',
+    'claude code remote mcp',
+    'codex cli remote mcp',
+    'cursor remote mcp',
+    'github copilot mcp',
+    'opencode remote mcp',
+    'copilot cli mcp',
 
     // Feature keywords
     'multi agent browser control',
     'mcp browser tools',
     'ai browser automation',
-    'chrome extension mcp',
-    'browser mcp no debug',
+    'no local mcp server',
     'mcp google workspace',
     'mcp gmail integration',
     'mcp credential management',
     'mcp skills library',
     'mcp secrets vault',
     'claude max mcp',
-    'github copilot mcp',
     'byok mcp',
 
     // Technical keywords
-    'npx vibebrowser mcp',
+    'relay.api.vibebrowser.app',
     '@vibebrowser/mcp',
     'vibebrowser-mcp',
-    'mcp websocket relay',
+    'x-remote-session header',
     'ai coding agent browser',
     'browser control ai agent',
 
@@ -88,21 +86,21 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://www.vibebrowser.app/mcp',
     siteName: 'Vibe Browser',
-    title: 'Vibe Browser for Agents | Real Browser MCP',
-    description: 'Multi-agent browser automation via vibebrowser-mcp for Claude Code, Codex, Cursor, OpenCode, VS Code, and other MCP clients.',
+    title: 'Vibe Browser for Agents | Hosted Remote MCP (Streamable HTTP)',
+    description: 'Hosted · Streamable HTTP. Connect any remote MCP client to your real browser — no local process, no port forwarding, no VPN.',
     images: [
       {
         url: '/og/mcp.svg',
         width: 1200,
         height: 630,
-        alt: 'Vibe Browser for Agents',
+        alt: 'Vibe Browser for Agents — hosted remote MCP',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Vibe Browser for Agents | Real Browser MCP',
-    description: 'Multi-agent browser automation via vibebrowser-mcp for real browser sessions.',
+    title: 'Vibe Browser for Agents | Hosted Remote MCP (Streamable HTTP)',
+    description: 'Hosted · Streamable HTTP. Connect any remote MCP client to your real browser from anywhere.',
     images: ['/og/mcp.svg'],
     creator: '@vibebrowserapp',
   },
@@ -131,7 +129,7 @@ const jsonLd = {
   name: 'Vibe Browser for Agents',
   applicationCategory: 'DeveloperApplication',
   operatingSystem: 'Chrome, macOS, Windows, Linux',
-  description: 'Browser automation MCP server that exposes your real browser to AI agents. Published npm binaries: vibebrowser-mcp and vibe-mcp.',
+  description: 'Hosted remote MCP endpoint (Streamable HTTP) that exposes your real browser to AI agents over the internet — no local process required.',
   url: 'https://www.vibebrowser.app/mcp',
   downloadUrl: 'https://www.npmjs.com/package/@vibebrowser/mcp',
   installUrl: 'https://docs.vibebrowser.app/getting-started/extension',
@@ -144,9 +142,10 @@ const jsonLd = {
     '@type': 'Offer',
     price: '0',
     priceCurrency: 'USD',
-    description: 'Free MCP server for browser automation',
+    description: 'Free hosted MCP endpoint for browser automation',
   },
   featureList: [
+    'Hosted Streamable HTTP MCP endpoint — no local process',
     'Multi-agent simultaneous browser control',
     '25+ browser automation and workspace tools',
     'Google Workspace integration (Gmail, Calendar)',
@@ -158,9 +157,8 @@ const jsonLd = {
     'Sub-agent orchestration',
     'Parallel tool execution',
     'Index-based interaction for low token usage',
-    'Screenshot with grayscale and quality controls',
   ],
-  softwareRequirements: 'Chrome browser, Node.js',
+  softwareRequirements: 'Chrome browser',
   softwareHelp: {
     '@type': 'CreativeWork',
     url: 'https://docs.vibebrowser.app/mcp-integration',
@@ -186,6 +184,10 @@ const organizationJsonLd = {
   ],
 }
 
+// FAQPage entries mirror the remote-focused subset visible on /mcp (see
+// app/mcp/page.tsx's FAQ section) — the local-stdio subset lives in
+// app/mcp-stdio/layout.tsx instead, so the two routes never ship duplicate
+// FAQPage structured data.
 const faqJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
@@ -200,10 +202,18 @@ const faqJsonLd = {
     },
     {
       '@type': 'Question',
+      name: "I don't want my browser traffic to touch the internet — what should I use instead?",
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Use local stdio MCP — it runs as a process on your machine and never sends browser-control traffic over the internet. See vibebrowser.app/mcp-stdio.',
+      },
+    },
+    {
+      '@type': 'Question',
       name: 'Can multiple AI agents control the browser at the same time?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. Vibe MCP uses a relay daemon architecture where multiple AI clients (Claude, Cursor, VS Code, etc.) connect via WebSocket to a shared relay, which forwards requests to the Vibe extension. Each agent gets its own stdio MCP bridge.',
+        text: "Yes. Each agent sends its own X-Remote-Session header value to the hosted endpoint independently — there's no local daemon or port to share, so multiple direct HTTP clients (or a mix of direct HTTP and local stdio agents) can drive the browser without conflicting.",
       },
     },
     {
@@ -216,10 +226,26 @@ const faqJsonLd = {
     },
     {
       '@type': 'Question',
-      name: 'What AI agents work with Vibe Browser MCP?',
+      name: 'What AI agents work with Vibe Browser MCP over the hosted remote endpoint?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Vibe Browser MCP works with any MCP-compatible AI client including Claude Desktop, Cursor, VS Code (GitHub Copilot), OpenCode, Claude Code, Windsurf, Gemini CLI, and Codex.',
+        text: 'Any MCP client that supports the Streamable HTTP transport. Verified remote configs are published for Claude Code, Codex CLI, GitHub Copilot (VS Code and CLI), Cursor, and OpenCode, plus a generic JSON contract for any other Streamable HTTP client.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'How does the credential vault work?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'The secrets_manager tool lets agents list and read credentials by domain. The typein_secret tool fills form fields directly from the vault — the actual password value is never exposed to the LLM.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'Is Vibe Browser MCP open source?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Partially. The npm package (@vibebrowser/mcp) is open source on GitHub and published on npm with the vibebrowser-mcp binary. The Vibe Browser extension itself is not open source.',
       },
     },
     {
@@ -235,7 +261,7 @@ const faqJsonLd = {
       name: 'Why does it matter that Vibe uses my real browser?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Playwright MCP and Chrome DevTools MCP launch a fresh, separate browser by default with no sessions, cookies, or extensions. Playwright MCP can reuse an existing browser through its extension flow or by pointing it at an explicit --cdp-endpoint, but that still requires extra setup and it still lacks multi-agent support. Vibe Browser MCP connects directly to the browser you are already using with zero configuration, so agents can interact with Gmail, Slack, GitHub, Jira, or any logged-in site without re-authenticating.',
+        text: 'Playwright MCP and Chrome DevTools MCP launch a fresh, separate browser by default with no sessions, cookies, or extensions. Vibe Browser MCP connects directly to the browser you are already using with zero configuration, so agents can interact with Gmail, Slack, GitHub, Jira, or any logged-in site without re-authenticating.',
       },
     },
   ],
@@ -244,8 +270,8 @@ const faqJsonLd = {
 const howToJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'HowTo',
-  name: 'How to set up Vibe Browser for Agents',
-  description: 'Connect your AI coding agent to your browser using vibebrowser-mcp in under 2 minutes.',
+  name: 'How to connect an AI agent to Vibe Browser over the hosted remote MCP endpoint',
+  description: 'Connect any Streamable HTTP MCP client to your real browser using the hosted relay.api.vibebrowser.app endpoint — no local process required.',
   step: [
     {
       '@type': 'HowToStep',
@@ -256,12 +282,12 @@ const howToJsonLd = {
     {
       '@type': 'HowToStep',
       name: 'Turn on external AI agent control and select Remote (internet)',
-      text: 'Click the Vibe extension icon, open Settings, go to AI Agent Control, turn on Enable external AI agent control, select Remote (internet) as the connection mode, then copy the UUID/relay URL shown under Relay access. Status should show Connected (green).',
+      text: 'Click the Vibe extension icon, open Settings, go to AI Agent Control, turn on Enable external AI agent control, select Remote (internet) as the connection mode, then copy the UUID/relay URL shown under Relay access.',
     },
     {
       '@type': 'HowToStep',
-      name: 'Add vibebrowser-mcp to your AI client',
-      text: 'Add {"mcpServers":{"vibe":{"command":"npx","args":["-y","-p","@vibebrowser/mcp@latest","vibebrowser-mcp"]}}} to your AI client\'s MCP configuration file.',
+      name: 'Point your MCP client at the hosted endpoint',
+      text: 'Add {"mcpServers":{"vibebrowser":{"type":"http","url":"https://relay.api.vibebrowser.app/mcp","headers":{"X-Remote-Session":"<uuid>"}}}} to your AI client\'s MCP configuration — sent as an HTTP header, never in the URL.',
     },
   ],
   totalTime: 'PT2M',
