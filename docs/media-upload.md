@@ -5,6 +5,10 @@ checked against the repo on `main` and the live URLs on 2026-12-21.
 
 ## TL;DR
 
+Use `scripts/demo-video.sh` (`prepare`, then the privacy check, then `upload`).
+Follow the skill `.opencode/skills/content-video/SKILL.md`. The manual
+equivalents are below.
+
 1. **Never commit `.mp4` / `.webm` to git.** Put them on the public GitHub
    Release **`media-v1`** of this repo as release assets.
 2. Reference a video from a page as a same-origin root path, e.g.
@@ -26,8 +30,8 @@ checked against the repo on `main` and the live URLs on 2026-12-21.
 - `scripts/media-assets.cjs fetch root` deletes any video under `public/`
   before the build, and `verify root` fails the deploy if any video ends up in
   `.open-next/assets`. The root site is meant to ship **no** video bytes.
-- `.opencode/skills/content-video/SKILL.md` still says to commit videos with
-  Git LFS. That is out of date; follow this document instead.
+- Agent skill: `.opencode/skills/content-video/SKILL.md` is the step-by-step
+  version of this guide. Script: `scripts/demo-video.sh` (`--help`).
 
 ## How a video URL resolves
 
@@ -95,7 +99,32 @@ assets.**
 To add a demo, put the player in the page and open a PR. Deploying the page
 does not upload the video; upload the asset to `media-v1` separately.
 
-## Encoding specs
+## Prepare with `scripts/demo-video.sh prepare`
+
+```bash
+scripts/demo-video.sh prepare input.mp4 ibkr-demo-v2.mp4 \
+  --crop 1920:1080:0:40 \
+  --blur 0:0:1920:60 \
+  --blur 1200:80:300:40:5:9 \
+  --scale-width 1920 \
+  --poster-time 1.0 \
+  --audit-dir ibkr-demo-audit/
+```
+
+| Option | Meaning |
+|--------|---------|
+| `--crop w:h:x:y` | Crop the source first (e.g. remove the OS dock or a debug banner). |
+| `--blur x:y:w:h[:t0:t1]` | Repeatable. Blurs the rectangle with `gblur=sigma=28`. Coordinates are in the cropped frame, before scaling. `t0:t1` (seconds) limits it to a time range. |
+| `--scale-width N` | Scale to width N, keeping the aspect ratio. |
+| `--crf N`, `--fps N` | x264 quality (default 26) and output frame rate. |
+| `--poster-time SEC` | Poster frame time (default 1.0). `--poster PATH` overrides the output path. |
+| `--audit-dir DIR` | Where the 1 fps audit frames go (default `<output-stem>-audit/`). |
+
+The script encodes H.264 High, `yuv420p`, no audio (`-an`), `-movflags +faststart`.
+It writes `<stem>-poster.jpg` (commit posters under `public/images/`) and the
+1 fps audit frames, then prints `ffprobe` info.
+
+### Manual equivalent
 
 Checked with `ffprobe` on the current `media-v1` assets: the MP4s are H.264
 High, `yuv420p`, with `moov` before `mdat` (faststart). The newer ones
@@ -103,30 +132,20 @@ High, `yuv420p`, with `moov` before `mdat` (faststart). The newer ones
 The WebM is VP9.
 
 ```bash
-# MP4 (required): H.264, yuv420p, no audio, faststart
 ffmpeg -i input.mov \
   -vf "scale=1920:-2:flags=lanczos,format=yuv420p" \
   -c:v libx264 -profile:v high -preset slow -crf 26 -r 30 \
   -an -movflags +faststart \
   ibkr-demo.mp4 -y
 
-# Optional WebM (VP9) as a second <source>
-ffmpeg -i input.mov -vf "scale=1920:-2,format=yuv420p" \
-  -c:v libvpx-vp9 -crf 34 -b:v 0 -r 30 -an ibkr-demo.webm -y
-
-# Poster (commit to public/images/)
 ffmpeg -ss 1 -i ibkr-demo.mp4 -frames:v 1 -q:v 3 public/images/ibkr-demo-poster.jpg -y
-
-# Inspect
-ffprobe -v error -show_entries stream=codec_name,profile,pix_fmt,width,height,r_frame_rate -show_entries format=duration,size ibkr-demo.mp4
+mkdir -p ibkr-demo-audit && ffmpeg -i ibkr-demo.mp4 -vf fps=1 ibkr-demo-audit/frame-%04d.jpg
 ```
 
-Apply blur and crop filters (`crop`, `boxblur`/`delogo` on a region) in the
-same `-vf` chain, before `format=yuv420p`.
+Apply blur and crop filters in the same `-vf` chain, before `format=yuv420p`.
 
-Target size: under ~1 MB loads fast, and under ~5 MB is acceptable
-(`.opencode/skills/content-video/SKILL.md`). Keep demos short. Raise `-crf`
-or lower the resolution or frame rate if the file is too big.
+Target size: under ~1 MB loads fast, and under ~5 MB is acceptable. Keep demos
+short. Raise `-crf` or lower the resolution or frame rate if the file is too big.
 
 ## Privacy checklist (before any upload)
 
@@ -141,10 +160,10 @@ parts out or blur them so they can't be read.
 - [ ] Side-panel or chat history, logs, and error/debug lines
 - [ ] Browser debug banners (e.g. "started debugging this browser"), extension popups, notifications
 - [ ] OS dock/taskbar, desktop files, other open windows or tabs
-- [ ] Spoken content or captions that mention private details (drop the audio with `-an`)
-- [ ] **Check every frame**, including fast-forwarded sections and scroll
-      positions where blurred elements move. Extract frames and look at them:
-      `ffmpeg -i ibkr-demo.mp4 -vf fps=2 frames/%03d.jpg`
+- [ ] Spoken content or captions that mention private details (the script drops audio with `-an`)
+- [ ] **Check every frame**: open every 1 fps audit frame from `prepare`, and
+      scrub the video itself (1 fps can miss brief flashes). Include
+      fast-forwarded sections and scroll positions where blurred elements move.
 - [ ] Check the poster image the same way.
 
 If any item can't be hidden reliably, don't upload the video.
@@ -156,26 +175,24 @@ Upload only after the privacy checklist passes and the owner has approved
 publishing.
 
 ```bash
-# Confirm the asset name is not already taken
-gh release view media-v1 --repo dzianisv/VibeBrowserProductPage --json assets --jq '.assets[].name'
+# Preferred: validates the name, refuses to overwrite, uploads, verifies
+scripts/demo-video.sh upload ibkr-demo-v2.mp4 --confirm-privacy-reviewed
 
-# Upload (add the .webm the same way if you made one)
-gh release upload media-v1 ibkr-demo.mp4 --repo dzianisv/VibeBrowserProductPage
+# Manual equivalent
+gh release view media-v1 --repo dzianisv/VibeBrowserProductPage --json assets --jq '.assets[].name'
+gh release upload media-v1 ibkr-demo-v2.mp4 --repo dzianisv/VibeBrowserProductPage
 ```
 
 ## Verify after upload
 
-```bash
-gh release view media-v1 --repo dzianisv/VibeBrowserProductPage --json assets \
-  --jq '.assets[] | select(.name=="ibkr-demo.mp4") | "\(.name) \(.size)"'
+`upload` runs these checks itself. To run them by hand:
 
-curl -sSI https://dl.agentlabs.cc/media/ibkr-demo.mp4 | grep -iE '^(HTTP|content-type|content-length)'
+```bash
+curl -sSI https://dl.agentlabs.cc/media/ibkr-demo-v2.mp4 | grep -iE '^(HTTP|content-type|content-length)'
 # expect: HTTP/2 200, content-type: video/mp4, content-length = local file size
 
-curl -sSI https://www.vibebrowser.app/ibkr-demo.mp4 | grep -iE '^(HTTP|location)'
-# expect: HTTP/2 307, location: https://dl.agentlabs.cc/media/ibkr-demo.mp4
-
-stat -c %s ibkr-demo.mp4   # compare with content-length
+curl -sSI https://www.vibebrowser.app/ibkr-demo-v2.mp4 | grep -iE '^(HTTP|location)'
+# expect: HTTP/2 307, location: https://dl.agentlabs.cc/media/ibkr-demo-v2.mp4
 ```
 
 Then open a PR that adds the player and poster to the page.
