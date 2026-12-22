@@ -89,7 +89,7 @@
     "wrangler": "^4.168.0"
   },
   "overrides": {
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.2",
     "next": {
       "postcss": "^8.5.10"
     },
