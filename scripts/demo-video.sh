@@ -303,8 +303,25 @@ cmd_upload() {
   echo "Uploading $name ($size bytes) to $REPO release $TAG ..."
   gh release upload "$TAG" "$file" --repo "$REPO"
 
+  # Verify the GitHub Release asset itself BEFORE touching the CDN or the site.
+  # If the CDN is probed while GitHub's asset edge is still propagating, a
+  # transient 404 can be cached by the Cloudflare colo that served the request
+  # (this is what broke ibkr-demo.mp4 from IAD on 2026-12-21). Wait for
+  # 302 -> 200 on the direct GitHub URL first.
+  gh_url="https://github.com/$REPO/releases/download/$TAG/$name"
+  ok=0
+  sleep 15
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    codes=$(curl -sSL -m 30 -o /dev/null -w '%{http_code} %{num_redirects}' "$gh_url" || true)
+    if [ "${codes%% *}" = "200" ]; then ok=1; break; fi
+    echo "waiting for GitHub asset $gh_url (got: $codes) ..."
+    sleep 5
+  done
+  [ "$ok" -eq 1 ] || die "$gh_url did not return 302 -> 200; NOT probing $CDN/$name (a CDN probe now could cache a 404)"
+  echo "OK  $gh_url -> 302 -> 200"
+
   # Verify CDN (retry briefly: the asset can take a few seconds to appear)
-  local hdr="" ok=0 i
+  local hdr="" i
   for i in 1 2 3 4 5 6; do
     hdr=$(curl -sSI -m 30 "$CDN/$name" || true)
     if printf '%s' "$hdr" | grep -qE '^HTTP/[0-9.]+ 200'; then ok=1; break; fi
