@@ -465,7 +465,7 @@ export default function Component() {
                 poster="/images/ibkr-demo-poster.jpg"
                 aria-label="VibeBrowser side panel carrying out a multi-step task on Interactive Brokers, clicking through Transfer & Pay and Transfer Positions while its steps are listed in the panel"
               >
-                <source src="/ibkr-demo.mp4" type="video/mp4" />
+                <source src="/ibkr-demo-v3.mp4" type="video/mp4" />
                 <img
                   src="/images/ibkr-demo-poster.jpg"
                   alt="Interactive Brokers Transfer Positions page with the VibeBrowser side panel listing its completed steps"
