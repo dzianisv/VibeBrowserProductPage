@@ -1,0 +1,181 @@
+# Uploading Demo Videos & Media
+
+How demo videos get onto https://www.vibebrowser.app. Every detail below was
+checked against the repo on `main` and the live URLs on 2026-12-21.
+
+## TL;DR
+
+1. **Never commit `.mp4` / `.webm` to git.** Put them on the public GitHub
+   Release **`media-v1`** of this repo as release assets.
+2. Reference a video from a page as a same-origin root path, e.g.
+   `/ibkr-demo.mp4`. The site 307-redirects it to
+   `https://dl.agentlabs.cc/media/ibkr-demo.mp4`, which serves the release asset.
+3. Put poster images in `public/images/` (these **are** committed).
+4. **Never publish a video that shows private information.** Blur or cut it
+   first (checklist below). Uploading to `media-v1` makes the file public.
+
+## Why videos are not in git
+
+- `.gitignore` ignores `*.mp4` and `*.webm`. Its comment explains why: the
+  videos used to live in Git LFS, LFS egress was billed to the repo owner, and
+  once that quota ran out production deploys stopped (`#207`). Release-asset
+  egress is unmetered.
+- `scripts/check-no-lfs.sh` (CI job `no-lfs-reintroduction`) fails if LFS
+  tracking comes back, if an LFS pointer is committed, or if any tracked file
+  is over 5 MB.
+- `scripts/media-assets.cjs fetch root` deletes any video under `public/`
+  before the build, and `verify root` fails the deploy if any video ends up in
+  `.open-next/assets`. The root site is meant to ship **no** video bytes.
+- `.opencode/skills/content-video/SKILL.md` still says to commit videos with
+  Git LFS. That is out of date; follow this document instead.
+
+## How a video URL resolves
+
+```
+https://www.vibebrowser.app/<name>.mp4
+  --307-->  https://dl.agentlabs.cc/media/<name>.mp4
+  --200-->  https://github.com/dzianisv/VibeBrowserProductPage/releases/download/media-v1/<name>.mp4
+```
+
+- **`next.config.mjs` → `redirects()`**: `/:filename(.*\.mp4)` and
+  `/:filename(.*\.webm)` redirect (307, `permanent: false`) to
+  `https://dl.agentlabs.cc/media/:filename`. Only root-level filenames match.
+- **`workers/dl-agentlabs-cdn/worker.mjs`** (Cloudflare Worker behind
+  `dl.agentlabs.cc`, script name `agentpod-apk-cdn`): route
+  `GET /media/<name>.(mp4|webm)` fetches
+  `https://github.com/dzianisv/VibeBrowserProductPage/releases/download/media-v1/<name>`.
+  It sets `content-type: video/mp4` or `video/webm`, sends no
+  `content-disposition` (so the video plays inline), sets
+  `cache-control: public, max-age=31536000, immutable`, and supports `Range`
+  requests (seeking returns 206).
+- **Filename rule:** the Worker only accepts
+  `^[A-Za-z0-9][A-Za-z0-9._-]*\.(mp4|webm)$`. Use letters, digits, `. _ -`,
+  start with a letter or digit, and end in `.mp4` or `.webm`. Anything else
+  returns 404. Release assets are a flat namespace, so the basename must be
+  unique.
+- **Caching:** responses are cached as `immutable` for a year. **To replace a
+  video, upload it under a new name** (e.g. add a version suffix) and change
+  the page reference. Overwriting the same name (`--clobber`) can keep serving
+  the old bytes from cache.
+
+Live check on 2026-12-21:
+
+```
+www.vibebrowser.app/gemma4-on-device-demo.mp4   307 -> https://dl.agentlabs.cc/media/gemma4-on-device-demo.mp4
+dl.agentlabs.cc/media/gemma4-on-device-demo.mp4 200 video/mp4, 225096 bytes, accept-ranges: bytes
+dl.agentlabs.cc/media/gemma4-on-device-demo.webm 200 video/webm, 387172 bytes
+```
+
+The `media-v1` release is shared with agentlabs.cc and
+opencode.agentlabs.cc (see its release notes). **Do not delete the tag or its
+assets.**
+
+## Where pages embed videos
+
+- **Landing page** (`landing-page.tsx`, rendered by `app/page.tsx`): the
+  Gemma 4 on-device demo.
+  ```tsx
+  <video className="w-full h-auto block" autoPlay loop muted playsInline
+         preload="none" poster="/images/gemma4-on-device-demo-poster.jpg" aria-label="...">
+    <source src="/gemma4-on-device-demo.webm" type="video/webm" />
+    <source src="/gemma4-on-device-demo.mp4" type="video/mp4" />
+    <img src="/images/gemma4-on-device-1.1.42.jpg" alt="..." className="w-full h-auto" loading="lazy" />
+  </video>
+  ```
+  Posters live in `public/images/`, e.g.
+  `public/images/gemma4-on-device-demo-poster.jpg` and
+  `public/images/ph-demo-1.1.39-poster.jpg`.
+- **Profession pages** (`components/profession-template.tsx`) play
+  `src={`${config.demos[currentDemo].videoSrc}.mp4`}` with
+  `autoPlay loop muted playsInline preload="auto"`. The `videoSrc` values have
+  no extension: `app/copilot/page.tsx` uses `/linkedin-warm-outreach-demo` and
+  `/gmail-inbox-summary-demo`, and `app/developers/page.tsx` uses
+  `/github-ticket-demo`.
+
+To add a demo, put the player in the page and open a PR. Deploying the page
+does not upload the video; upload the asset to `media-v1` separately.
+
+## Encoding specs
+
+Checked with `ffprobe` on the current `media-v1` assets: the MP4s are H.264
+High, `yuv420p`, with `moov` before `mdat` (faststart). The newer ones
+(`gemma4-on-device-demo.mp4`, `ph-demo-1.1.39.mp4`) have **no audio track**.
+The WebM is VP9.
+
+```bash
+# MP4 (required): H.264, yuv420p, no audio, faststart
+ffmpeg -i input.mov \
+  -vf "scale=1920:-2:flags=lanczos,format=yuv420p" \
+  -c:v libx264 -profile:v high -preset slow -crf 26 -r 30 \
+  -an -movflags +faststart \
+  ibkr-demo.mp4 -y
+
+# Optional WebM (VP9) as a second <source>
+ffmpeg -i input.mov -vf "scale=1920:-2,format=yuv420p" \
+  -c:v libvpx-vp9 -crf 34 -b:v 0 -r 30 -an ibkr-demo.webm -y
+
+# Poster (commit to public/images/)
+ffmpeg -ss 1 -i ibkr-demo.mp4 -frames:v 1 -q:v 3 public/images/ibkr-demo-poster.jpg -y
+
+# Inspect
+ffprobe -v error -show_entries stream=codec_name,profile,pix_fmt,width,height,r_frame_rate -show_entries format=duration,size ibkr-demo.mp4
+```
+
+Apply blur and crop filters (`crop`, `boxblur`/`delogo` on a region) in the
+same `-vf` chain, before `format=yuv420p`.
+
+Target size: under ~1 MB loads fast, and under ~5 MB is acceptable
+(`.opencode/skills/content-video/SKILL.md`). Keep demos short. Raise `-crf`
+or lower the resolution or frame rate if the file is too big.
+
+## Privacy checklist (before any upload)
+
+`media-v1` is a **public** release, and anyone can download its assets. Do
+not upload a recording that shows or discusses private information. Cut those
+parts out or blur them so they can't be read.
+
+- [ ] Browser bookmarks bar and bookmark folders
+- [ ] Account numbers or IDs (e.g. brokerage account badges), last-4 digits
+- [ ] Real names, email addresses, phone numbers, addresses, auto-filled form values
+- [ ] Bank, broker, or other institution names tied to the account holder, plus saved payee/bank rows
+- [ ] Side-panel or chat history, logs, and error/debug lines
+- [ ] Browser debug banners (e.g. "started debugging this browser"), extension popups, notifications
+- [ ] OS dock/taskbar, desktop files, other open windows or tabs
+- [ ] Spoken content or captions that mention private details (drop the audio with `-an`)
+- [ ] **Check every frame**, including fast-forwarded sections and scroll
+      positions where blurred elements move. Extract frames and look at them:
+      `ffmpeg -i ibkr-demo.mp4 -vf fps=2 frames/%03d.jpg`
+- [ ] Check the poster image the same way.
+
+If any item can't be hidden reliably, don't upload the video.
+
+## Upload
+
+Needs `gh` logged in with write access to `dzianisv/VibeBrowserProductPage`.
+Upload only after the privacy checklist passes and the owner has approved
+publishing.
+
+```bash
+# Confirm the asset name is not already taken
+gh release view media-v1 --repo dzianisv/VibeBrowserProductPage --json assets --jq '.assets[].name'
+
+# Upload (add the .webm the same way if you made one)
+gh release upload media-v1 ibkr-demo.mp4 --repo dzianisv/VibeBrowserProductPage
+```
+
+## Verify after upload
+
+```bash
+gh release view media-v1 --repo dzianisv/VibeBrowserProductPage --json assets \
+  --jq '.assets[] | select(.name=="ibkr-demo.mp4") | "\(.name) \(.size)"'
+
+curl -sSI https://dl.agentlabs.cc/media/ibkr-demo.mp4 | grep -iE '^(HTTP|content-type|content-length)'
+# expect: HTTP/2 200, content-type: video/mp4, content-length = local file size
+
+curl -sSI https://www.vibebrowser.app/ibkr-demo.mp4 | grep -iE '^(HTTP|location)'
+# expect: HTTP/2 307, location: https://dl.agentlabs.cc/media/ibkr-demo.mp4
+
+stat -c %s ibkr-demo.mp4   # compare with content-length
+```
+
+Then open a PR that adds the player and poster to the page.
