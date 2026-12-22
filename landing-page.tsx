@@ -447,6 +447,57 @@ export default function Component() {
       </div>
     </section>
 
+    {/* IBKR demo: VibeBrowser navigating a complex brokerage portal */}
+    <section id="ibkr-demo" className="w-full py-14 md:py-20 bg-white border-y border-slate-100">
+      <div className="container max-w-6xl px-4 md:px-6 mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+          <div className="mx-auto w-full order-last lg:order-first">
+            <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-2xl bg-slate-50">
+              {/* Owner screen recording of VibeBrowser working through Interactive Brokers.
+                  preload="none" plus the poster keeps this off the critical path. */}
+              <video
+                className="w-full h-auto block"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="none"
+                poster="/images/ibkr-demo-poster.jpg"
+                aria-label="VibeBrowser side panel carrying out a multi-step task on Interactive Brokers, clicking through Transfer & Pay and Transfer Positions while its steps are listed in the panel"
+              >
+                <source src="/ibkr-demo.mp4" type="video/mp4" />
+                <img
+                  src="/images/ibkr-demo-poster.jpg"
+                  alt="Interactive Brokers Transfer Positions page with the VibeBrowser side panel listing its completed steps"
+                  className="w-full h-auto"
+                  loading="lazy"
+                />
+              </video>
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground text-center">
+              VibeBrowser working through Interactive Brokers, recorded from the side panel.
+            </p>
+          </div>
+          <div className="flex flex-col gap-5 text-center lg:text-left">
+            <span className="inline-flex items-center gap-2 self-center lg:self-start rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700 border border-purple-200">
+              <Globe className="w-4 h-4" /> Complex portals
+            </span>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Handles complex legacy portals like Interactive Brokers
+            </h2>
+            <p className="text-muted-foreground text-lg leading-relaxed">
+              Brokerage and banking sites are full of multi-step menus, nested forms and slow page loads.
+              Ask in the side panel and VibeBrowser works through them in your own signed-in Chrome,
+              clicking, waiting for each page to settle, and checking the result as it goes.
+            </p>
+            <p className="text-muted-foreground leading-relaxed">
+              Every step shows up in the side panel, so you can follow what it did and step in whenever you want.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     {/* Your data and your control */}
     <section className="w-full py-14 md:py-20 bg-white border-y border-slate-100">
       <div className="container max-w-6xl px-4 md:px-6 mx-auto">
