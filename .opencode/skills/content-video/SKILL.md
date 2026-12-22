@@ -1,6 +1,6 @@
 ---
 name: content-video
-description: Video conversion and hosting workflow using ffmpeg and git-lfs for Next.js/React projects
+description: Prepare, privacy-redact, and publish vibebrowser.app demo videos to the media-v1 GitHub Release (served via dl.agentlabs.cc) using scripts/demo-video.sh
 license: MIT
  compatibility: opencode
 metadata:
@@ -8,191 +8,92 @@ metadata:
   workflow: video-production
 ---
 
-# Content Video - Conversion & Hosting Guide
+# Content Video: Prepare, Redact, and Publish Demo Videos
 
-## Overview
+Use this skill whenever you add or replace a demo video on vibebrowser.app.
+Do **not** rediscover the flow. Full reference: [docs/media-upload.md](../../../docs/media-upload.md).
+Tool: [`scripts/demo-video.sh`](../../../scripts/demo-video.sh) (`--help` lists every option).
 
-This skill provides instructions for converting video files to web-optimized MP4 format and hosting them via git-lfs in a Next.js project.
+## Rules
 
-## Workflow Summary
+1. **Never commit `.mp4` / `.webm` and never use Git LFS.** Videos are
+   gitignored. They are uploaded as assets of the **public** GitHub Release
+   `media-v1` in `dzianisv/VibeBrowserProductPage`. CI
+   (`scripts/check-no-lfs.sh`) fails if LFS tracking comes back. (Older
+   versions of this skill said to use Git LFS. That is obsolete.)
+2. Pages reference a video as `/<name>.mp4`. `next.config.mjs` 307-redirects
+   it to `https://dl.agentlabs.cc/media/<name>.mp4`, which serves the
+   `media-v1` asset. The filename must match
+   `^[A-Za-z0-9][A-Za-z0-9._-]*\.(mp4|webm)$`.
+3. **Never publish private information.** `media-v1` is public. If the
+   recording shows or discusses private details, blur or cut them, then verify
+   every frame. If something can't be hidden reliably, don't upload.
+4. **Publishing needs the owner's approval.** Don't upload without it.
+5. Never overwrite an existing asset name. `dl.agentlabs.cc` caches
+   `immutable` for 1 year, so use a new versioned name (e.g. `-v2`).
 
-1. **Check for ffmpeg** - Ensure ffmpeg is installed
-2. **Analyze source video** - Get video dimensions, duration, and quality
-3. **Convert to MP4** - Use appropriate encoding settings
-4. **Add to git-lfs** - Track and commit the video file
-5. **Reference in code** - Use in video components
+## Workflow
 
-## Prerequisites
-
-### Install ffmpeg (macOS)
+### 1. Inspect the source
 ```bash
-brew install ffmpeg
+ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate -show_entries format=duration input.mp4
 ```
+Note the resolution and where private details appear (and when).
 
-### Verify installation
+### 2. Prepare: crop, blur, encode, poster, audit frames
 ```bash
-ffmpeg -version
-ffprobe -version
+scripts/demo-video.sh prepare input.mp4 <name>.mp4 \
+  --crop 1920:1080:0:40 \
+  --blur 0:0:1920:60 \
+  --blur 1200:80:300:40:5:9 \
+  --scale-width 1920 \
+  --poster-time 1.0 \
+  --audit-dir <name>-audit/
 ```
+- `--crop w:h:x:y` removes edges such as the OS dock or a debug banner.
+- `--blur x:y:w:h[:t0:t1]` can be repeated. It applies `gblur=sigma=28`.
+  Coordinates are in the cropped frame, before scaling. Add `t0:t1` to blur
+  only during a time range.
+- The output is H.264 High, `yuv420p`, no audio (`-an`), `+faststart`.
+- It writes `<name>-poster.jpg` and 1 fps frames in the audit dir.
+- Generous fixed blur boxes are safer than boxes that try to track moving
+  elements.
 
-## Step 1: Analyze Source Video
+### 3. Privacy check: mandatory, frame by frame
+Open **every** file in the audit dir and the poster. Also scrub the video,
+because 1 fps can miss brief flashes. Check for:
+- the bookmarks bar and bookmark folders
+- account numbers or IDs, and last-4 digits
+- real names, emails, phone numbers, addresses, and auto-filled values
+- bank, broker, or institution names tied to the account holder, and saved payee rows
+- side-panel or chat history, logs, and debug lines
+- browser debug banners ("started debugging this browser"), popups, notifications
+- the OS dock or taskbar, desktop files, and other windows or tabs
+- scroll positions and fast-forwarded sections where blurred elements move
 
-Before converting, check video properties:
+If anything is readable, go back to step 2 with more blur or crop.
 
+### 4. Upload (only after the privacy check passes and the owner approves)
 ```bash
-ffprobe -i "/path/to/video.mov" 2>&1 | grep -E "Duration|Video|Audio|Stream|kb/s"
+scripts/demo-video.sh upload <name>.mp4 --confirm-privacy-reviewed
 ```
+The script checks the filename, refuses to overwrite an existing asset, runs
+`gh release upload media-v1`, then verifies that
+`https://dl.agentlabs.cc/media/<name>` returns 200 with `video/mp4` or
+`video/webm` and the right size, and that `https://www.vibebrowser.app/<name>`
+returns a 307 to the CDN.
 
-Key info to extract:
-- **Resolution**: e.g., 2880x1800 (reduce for web)
-- **Duration**: e.g., 00:00:12.38 (affects file size)
-- **Bitrate**: e.g., 12602 kb/s (high = quality but large)
-- **FPS**: e.g., 60 fps (can reduce to 30 for web)
-- **Audio**: e.g., aac 44100 Hz stereo
+### 5. Wire it into the page (PR)
+- Copy the poster to `public/images/<name>-poster.jpg` and commit it.
+- Landing page (`landing-page.tsx`): follow the Gemma 4 player pattern:
+  `<video autoPlay loop muted playsInline preload="none" poster="/images/<name>-poster.jpg">`
+  with `<source src="/<name>.mp4" type="video/mp4" />`.
+- Profession pages (`components/profession-template.tsx`): set
+  `videoSrc: '/<name>'` (no extension) in the page config.
+- After deploy, check the live page.
 
-## Step 2: Convert to Web-Optimized MP4
-
-### Recommended Settings
-
-**For screen recordings (primary use case):**
-```bash
-ffmpeg -i "/path/to/input.mov" \
-  -vf "scale=1920:1200:force_original_aspect_ratio=decrease,pad=1920:1200:(ow-iw)/2:(oh-ih)/2" \
-  -c:v libx264 -preset medium -crf 28 \
-  -c:a aac -b:a 128k \
-  -movflags +faststart \
-  "/path/to/output.mp4" -y
-```
-
-**Explanation of flags:**
-- `-vf scale=...` - Resizes to 1920x1200 max, maintains aspect ratio with padding
-- `-c:v libx264` - H.264 encoding (broad browser support)
-- `-preset medium` - Balance between speed and compression
-- `-crf 28` - Constant Rate Factor (lower = better quality, 23-28 is good range)
-- `-c:a aac -b:a 128k` - AAC audio at 128kbps
-- `-movflags +faststart` - Enables streaming/buffering for web
-- `-y` - Overwrites output without asking
-
-### Alternative: Higher Quality
-```bash
-ffmpeg -i "/path/to/input.mov" \
-  -vf "scale=1920:1080:force_original_aspect_ratio=decrease" \
-  -c:v libx264 -preset slow -crf 23 \
-  -c:a aac -b:a 192k \
-  -movflags +faststart \
-  "/path/to/output.mp4" -y
-```
-
-### Alternative: Smaller File (faster load)
-```bash
-ffmpeg -i "/path/to/input.mov" \
-  -vf "scale=1280:720:force_original_aspect_ratio=decrease" \
-  -c:v libx264 -preset fast -crf 30 \
-  -c:a aac -b:a 96k \
-  -movflags +faststart \
-  "/path/to/output.mp4" -y
-```
-
-## Step 3: Check Output Size
-
-```bash
-ls -lh /path/to/output.mp4
-```
-
-Target: Under 1MB for quick loading, under 5MB is acceptable.
-
-## Step 4: Add to Git LFS
-
-### Check if already tracking
-```bash
-git lfs ls-files
-```
-
-### Track mp4 files (if not already)
-```bash
-git lfs track "*.mp4"
-```
-
-### Add and commit
-```bash
-git add path/to/video.mp4
-git commit -m "Add demo video: [description]"
-git push
-```
-
-### Verify
-```bash
-git lfs ls-files
-```
-
-Should show `* path/to/video.mp4`
-
-## Step 5: Use in Next.js/React
-
-### Video component pattern (from landing-page.tsx)
-```tsx
-<video
-  ref={videoRef}
-  key={currentDemo}
-  className="absolute inset-0 w-full h-full object-cover"
-  autoPlay
-  loop
-  muted
-  playsInline
-  preload="auto"
-  src={`${videoSrc}.mp4`}
->
-  Your browser does not support the video tag.
-</video>
-```
-
-### In page config (for profession templates)
-```tsx
-demos: [
-  {
-    id: 'demo-name',
-    title: 'Demo Title',
-    subtitle: 'Demo subtitle',
-    description: 'Demo description',
-    badges: ['Tag1', 'Tag2'],
-    videoSrc: '/demo-video',  // No .mp4 extension
-  },
-],
-```
-
-## Best Practices
-
-1. **Keep videos short**: Under 30 seconds for demos
-2. **Mute by default**: Always use `muted` for autoplay
-3. **Add playsInline**: Required for iOS
-4. **Use loop**: For continuous demo playback
-5. **Add faststart**: Enables progressive loading
-6. **Maintain aspect ratio**: Use scale+pad, not just scale
-
-## Troubleshooting
-
-### Video won't autoplay
-- Ensure `muted` attribute is present
-- Some browsers require `playsInline` for mobile
-
-### Video shows black
-- Check that `-c:v libx264` encoding succeeded
-- Verify file exists: `ls -la /path/to/video.mp4`
-
-### Large file size
-- Increase CRF value (e.g., 28 → 32)
-- Reduce resolution
-- Reduce FPS with `-r 30`
-
-### Git LFS not tracking
-- Ensure you're in git repo root
-- Check .gitattributes: `cat .gitattributes`
-
-## Quick Reference
-
-| Task | Command |
-|------|---------|
-| Check video info | `ffprobe -i file.mov 2>&1` |
-| Convert to MP4 | `ffmpeg -i file.mov -c:v libx264 -crf 28 -c:a aac file.mp4 -y` |
-| Track with LFS | `git lfs track "*.mp4"` |
-| List LFS files | `git lfs ls-files` |
+## Encoding conventions (kept from earlier versions)
+- Keep demos short, ideally under 30 seconds.
+- Players use `muted` (required for autoplay), `playsInline` (iOS), and `loop`.
+- Target size: under ~1 MB loads fast, under ~5 MB is acceptable. If a file is
+  too big, raise `--crf` (default 26) or lower `--scale-width` / `--fps`.

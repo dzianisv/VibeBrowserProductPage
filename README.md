@@ -32,6 +32,10 @@ Pages reference them as `/<name>.mp4`. `next.config.mjs` 307-redirects that to
 `https://dl.agentlabs.cc/media/<name>.mp4`, which serves the `media-v1` asset.
 Poster images go in `public/images/` and are committed. **Never upload a video
 that shows private information**: blur or cut it first, and check every frame.
+
+Use the script `scripts/demo-video.sh` (`prepare` to crop/blur/encode and write
+poster + 1 fps audit frames, then `upload` to publish and verify) and follow the
+agent skill [.opencode/skills/content-video/SKILL.md](.opencode/skills/content-video/SKILL.md).
 Full guide: [docs/media-upload.md](docs/media-upload.md).
 
 ## Build your app
