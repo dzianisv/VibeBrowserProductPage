@@ -196,3 +196,15 @@ curl -sSI https://www.vibebrowser.app/ibkr-demo-v2.mp4 | grep -iE '^(HTTP|locati
 ```
 
 Then open a PR that adds the player and poster to the page.
+
+## Studio framing (rounded corners + backdrop)
+
+After the redacted cut is approved, frame it before uploading:
+
+```bash
+scripts/demo-video.sh frame <name>-redacted.mp4 <name>.mp4 --poster-time 11.3
+```
+
+This makes a 1920x1080 video with rounded corners on a soft studio gradient, with a
+drop shadow. Options: `--theme dark`, `--radius`, `--pad`, `--canvas`, `--crf`. See
+`.opencode/skills/content-video/SKILL.md` for the privacy and framing lessons.

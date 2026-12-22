@@ -34,11 +34,26 @@ Tool: [`scripts/demo-video.sh`](../../../scripts/demo-video.sh) (`--help` lists 
 
 ## Workflow
 
-### 1. Inspect the source
+### 1. Inspect the source (key frames, not full-frame OCR)
 ```bash
 ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate -show_entries format=duration input.mp4
 ```
-Note the resolution and where private details appear (and when).
+Extract ~10-15 key frames across the timeline, or 1 fps contact sheets with a
+25-100 px coordinate grid drawn on them, and look at them. Read blur-box
+coordinates off the grid. **Don't run full-frame OCR over hundreds of frames**:
+on the IBKR demo (Dec 2026) it was slow and still needed a manual look.
+
+Sort what you see into three groups:
+- **Crop out:** OS menu bar, dock/taskbar, browser tab strip, address and
+  bookmarks bar, and debug banners (e.g. "started debugging this browser").
+- **Keep sharp:** the product UI, especially the side panel's agent steps. Those
+  steps are usually the whole point of the demo.
+- **Blur surgically:** only real PII, such as account numbers, last-4 digits,
+  account IDs, personal names, emails, balances, and digits in saved-account rows.
+
+Ask the owner before blurring anything beyond PII. On the IBKR demo the owner
+chose: keep the agent steps sharp, blur only digits, the account ID and their
+name, and leave bank names in the side panel visible.
 
 ### 2. Prepare: crop, blur, encode, poster, audit frames
 ```bash
@@ -56,8 +71,27 @@ scripts/demo-video.sh prepare input.mp4 <name>.mp4 \
   only during a time range.
 - The output is H.264 High, `yuv420p`, no audio (`-an`), `+faststart`.
 - It writes `<name>-poster.jpg` and 1 fps frames in the audit dir.
-- Generous fixed blur boxes are safer than boxes that try to track moving
-  elements.
+- **Never blur the whole side panel** when the agent steps are the demo. An
+  early IBKR cut did that and the owner rejected it ("you blurred agent steps
+  that is the whole point of the demo"). Use tight boxes on the PII only, and
+  give each box a `t0:t1` window that matches exactly when the element is on
+  screen. A box that is too long or too big leaves a blur on the nav bar after a
+  dialog closes, or clips neighbouring labels (e.g. "Select Account(s)").
+  Generous fixed boxes are only OK where nothing useful is hidden.
+
+### 2b. Frame: rounded corners on a studio backdrop
+Finish the framing only after the redacted cut is approved. Back up that cut
+first (e.g. `<name>-unframed.mp4`) and don't change its content.
+```bash
+scripts/demo-video.sh frame <name>-redacted.mp4 <name>.mp4 \
+  --poster-time 11.3 --audit-dir <name>-framed-audit/
+```
+- Output is 1920x1080. The video is scaled to fit with ~56 px padding, gets
+  ~22 px rounded corners from an alpha mask, and sits on a soft lavender-to-pink
+  gradient with ambient brand colours, a soft drop shadow and a 1 px border.
+  `--theme dark` gives a midnight/indigo backdrop instead.
+- Needs python3 + Pillow. The asset generator is `scripts/demo-video-frame.py`.
+- Pick the poster from a frame that shows the product and sharp agent steps.
 
 ### 3. Privacy check: mandatory, frame by frame
 Open **every** file in the audit dir and the poster. Also scrub the video,
@@ -72,6 +106,11 @@ because 1 fps can miss brief flashes. Check for:
 - scroll positions and fast-forwarded sections where blurred elements move
 
 If anything is readable, go back to step 2 with more blur or crop.
+
+If an automated video review flags a suspected PII leak, check that exact
+timestamp on the raw full-resolution frame before adding a blur. Don't cover a
+clean agent step because of a false positive. Also check the framed output
+again, because framing re-encodes the video.
 
 ### 4. Upload (only after the privacy check passes and the owner approves)
 ```bash

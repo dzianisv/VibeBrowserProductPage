@@ -20,6 +20,7 @@ usage() {
   cat <<'EOF'
 Usage:
   scripts/demo-video.sh prepare <input> <output.mp4> [options]
+  scripts/demo-video.sh frame <input.mp4> <output.mp4> [options]
   scripts/demo-video.sh upload <file.mp4|file.webm> --confirm-privacy-reviewed
   scripts/demo-video.sh --help
 
@@ -44,6 +45,26 @@ prepare — crop / blur / scale / encode, then write poster + audit frames
 
   Then LOOK AT every file in the audit dir (and the poster). If any private
   detail is readable, adjust --blur/--crop and run prepare again.
+
+frame — put a finished (already cropped/redacted) video on a studio backdrop
+  Scales the input to fit a 1920x1080 canvas, rounds its corners (~22 px),
+  and composites it onto a soft gradient with ambient brand colours, a soft
+  drop shadow and a 1 px border. Does NOT crop or blur: run prepare and the
+  privacy check first. Writes <output>, a poster, and 1 fps audit frames.
+  --theme light|dark       backdrop palette (default light: lavender/pink, matches vibebrowser.app)
+  --radius N               corner radius in px (default 22)
+  --pad N                  minimum padding around the video (default 56)
+  --canvas WxH             output canvas (default 1920x1080)
+  --crf N                  x264 CRF (default 22)
+  --poster-time SEC        poster frame time (default 1.0)
+  --poster PATH            poster output (default <output-dir>/<output-stem>-poster.jpg)
+  --audit-dir DIR          1 fps audit frames (default <output-dir>/<output-stem>-audit/)
+  --keep-assets            keep the generated backdrop/mask PNGs next to the output
+  Needs python3 with Pillow (PIL).
+
+  Example:
+    scripts/demo-video.sh frame ibkr-demo-redacted.mp4 ibkr-demo.mp4 \
+      --poster-time 11.3 --audit-dir ibkr-framed-audit/
 
 upload — publish to the public media-v1 release (makes the file PUBLIC)
   --confirm-privacy-reviewed   required; asserts every audit frame was checked
@@ -154,6 +175,100 @@ visible, re-run prepare with more --blur/--crop. Never upload otherwise.
 EOF
 }
 
+# ------------------------------------------------------------------ frame
+cmd_frame() {
+  need ffmpeg; need ffprobe; need python3
+  python3 -c "import PIL" 2>/dev/null || die "python3 Pillow (PIL) is required for frame"
+  [ $# -ge 2 ] || { usage; die "frame needs <input.mp4> <output.mp4>"; }
+  local input="$1" output="$2"; shift 2
+  [ -f "$input" ] || die "input not found: $input"
+  case "$output" in *.mp4) ;; *) die "output must end in .mp4 (got: $output)";; esac
+  [ "$(readlink -f "$input")" != "$(readlink -f "$output" 2>/dev/null || echo "$output")" ] \
+    || die "frame: write to a different output path, then replace the input (keep a backup of the approved cut)"
+
+  local theme=light radius=22 pad=56 canvas=1920x1080 crf=22 poster_time="1.0" poster="" audit_dir="" keep=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --theme) theme="${2:?--theme needs light|dark}"; shift 2;;
+      --radius) radius="${2:?--radius needs N}"; shift 2;;
+      --pad) pad="${2:?--pad needs N}"; shift 2;;
+      --canvas) canvas="${2:?--canvas needs WxH}"; shift 2;;
+      --crf) crf="${2:?--crf needs N}"; shift 2;;
+      --poster-time) poster_time="${2:?--poster-time needs SEC}"; shift 2;;
+      --poster) poster="${2:?--poster needs PATH}"; shift 2;;
+      --audit-dir) audit_dir="${2:?--audit-dir needs DIR}"; shift 2;;
+      --keep-assets) keep=1; shift;;
+      -h|--help) usage; exit 0;;
+      *) die "unknown frame option: $1";;
+    esac
+  done
+  case "$theme" in light|dark) ;; *) die "--theme must be light or dark";; esac
+  [[ "$canvas" =~ ^[0-9]+x[0-9]+$ ]] || die "--canvas must be WxH"
+  local n
+  for n in "$radius" "$pad" "$crf"; do [[ "$n" =~ ^[0-9]+$ ]] || die "--radius/--pad/--crf must be integers"; done
+  [[ "$poster_time" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--poster-time must be a number"
+
+  local outdir stem
+  outdir="$(dirname "$output")"; stem="$(basename "$output" .mp4)"
+  mkdir -p "$outdir"
+  [ -n "$poster" ] || poster="$outdir/$stem-poster.jpg"
+  [ -n "$audit_dir" ] || audit_dir="$outdir/$stem-audit"
+
+  local vw vh dur
+  vw=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$input")
+  vh=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$input")
+  dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$input")
+  [ -n "$vw" ] && [ -n "$vh" ] && [ -n "$dur" ] || die "could not probe $input"
+
+  # Globals on purpose: the EXIT trap runs after this function's locals are gone.
+  FRAME_BG=""; FRAME_MASK=""
+  if [ "$keep" -eq 1 ]; then FRAME_BG="$outdir/$stem-backdrop.png"; FRAME_MASK="$outdir/$stem-mask.png"
+  else
+    FRAME_BG="$(mktemp --suffix=.png)"; FRAME_MASK="$(mktemp --suffix=.png)"
+    trap 'rm -f "$FRAME_BG" "$FRAME_MASK"' EXIT
+  fi
+  local bg="$FRAME_BG" mask="$FRAME_MASK"
+
+  local here placement X Y W H
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  placement=$(python3 "$here/demo-video-frame.py" "$vw" "$vh" "$bg" "$mask" \
+    --canvas "$canvas" --pad "$pad" --radius "$radius" --theme "$theme") || die "asset generation failed"
+  read -r X Y W H <<<"$placement"
+  echo "Placing ${vw}x${vh} video as ${W}x${H} at (${X},${Y}) on ${canvas} (${theme} theme)"
+
+  # The looped PNG inputs are infinite, and neither overlay's shortest=1 nor
+  # -shortest reliably stopped the encode in testing, so cap with -t <duration>.
+  echo "Encoding $output ..."
+  ffmpeg -hide_banner -loglevel error -nostdin -y \
+    -loop 1 -framerate 30 -i "$bg" -i "$input" -loop 1 -framerate 30 -i "$mask" \
+    -filter_complex "[1:v]scale=${W}:${H}:flags=lanczos,setsar=1,format=rgba[v];[v][2:v]alphamerge[vr];[0:v][vr]overlay=${X}:${Y}:shortest=1,format=yuv420p[o]" \
+    -map "[o]" -t "$dur" -c:v libx264 -profile:v high -preset slow -crf "$crf" -r 30 \
+    -an -movflags +faststart "$output"
+
+  echo "Writing poster $poster ..."
+  ffmpeg -hide_banner -loglevel error -nostdin -y -ss "$poster_time" -i "$output" \
+    -frames:v 1 -q:v 2 "$poster"
+
+  rm -rf "$audit_dir"; mkdir -p "$audit_dir"
+  ffmpeg -hide_banner -loglevel error -nostdin -y -i "$output" -vf fps=1 "$audit_dir/frame-%04d.jpg"
+
+  ffprobe -v error -select_streams v:0 \
+    -show_entries stream=codec_name,profile,pix_fmt,width,height,r_frame_rate \
+    -show_entries format=duration,size -of compact "$output"
+  local frames; frames=$(find "$audit_dir" -name 'frame-*.jpg' | wc -l | tr -d ' ')
+  cat <<EOF2
+
+Framed:
+  video : $output ($(stat -c %s "$output") bytes)
+  poster: $poster
+  audit : $audit_dir ($frames frames at 1 fps)
+
+LOOK at the poster and every audit frame: check the rounded corners are smooth,
+the shadow and backdrop look right, the agent steps are still sharp, and no
+private detail became readable. Framing re-encodes, so re-check privacy.
+EOF2
+}
+
 # ----------------------------------------------------------------- upload
 cmd_upload() {
   need gh; need curl
@@ -217,6 +332,7 @@ cmd_upload() {
 
 case "${1:-}" in
   prepare) shift; cmd_prepare "$@";;
+  frame) shift; cmd_frame "$@";;
   upload) shift; cmd_upload "$@";;
   -h|--help|help|"") usage;;
   *) usage; die "unknown subcommand: $1";;
