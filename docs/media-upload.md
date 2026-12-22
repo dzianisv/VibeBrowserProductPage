@@ -187,7 +187,18 @@ gh release upload media-v1 ibkr-demo-v2.mp4 --repo dzianisv/VibeBrowserProductPa
 
 `upload` runs these checks itself. To run them by hand:
 
+**Check GitHub first.** Wait at least 15 seconds after uploading, then confirm the
+direct GitHub Release URL returns `302` followed by `200` *before* you request
+`dl.agentlabs.cc` or `www.vibebrowser.app`. Right after upload, GitHub's asset
+edge can briefly return 404. The CDN Worker caches upstream responses, and a 404
+seen by one Cloudflare colo can stay cached there for days (on 2026-12-21 `IAD`
+kept returning 404 for `ibkr-demo.mp4` while `CDG` and `FRA` served it). If GitHub
+is not yet `200`, wait and retry; do not probe the CDN.
+
 ```bash
+curl -sSIL https://github.com/dzianisv/VibeBrowserProductPage/releases/download/media-v1/ibkr-demo-v2.mp4 | grep -iE '^HTTP'
+# expect: HTTP/2 302 then HTTP/2 200 — only then continue below
+
 curl -sSI https://dl.agentlabs.cc/media/ibkr-demo-v2.mp4 | grep -iE '^(HTTP|content-type|content-length)'
 # expect: HTTP/2 200, content-type: video/mp4, content-length = local file size
 

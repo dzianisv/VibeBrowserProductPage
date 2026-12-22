@@ -129,7 +129,17 @@ async function serveMedia(request, { url: ghUrl, contentType }) {
     headers: range ? { range } : {},
     // The release tag is immutable, so a long edge TTL is safe and keeps
     // repeat plays off the origin entirely.
-    ...(range ? {} : { cf: { cacheEverything: true, cacheTtl: 604800 } }),
+    // cacheTtl caches error responses too, so a transient post-upload 404 from
+    // GitHub would be pinned for 7 days in whichever colo saw it. Only cache
+    // successful responses; ranged reads never reuse a cached error either.
+    ...(range
+      ? { cf: { cacheTtl: 0 } }
+      : {
+          cf: {
+            cacheEverything: true,
+            cacheTtlByStatus: { "200-299": 604800, "404": 0, "500-599": 0 },
+          },
+        }),
   });
   if (upstream.status === 404) return new Response("Not found\n", { status: 404 });
   if (!upstream.ok && upstream.status !== 206) {
