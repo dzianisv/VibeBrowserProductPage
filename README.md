@@ -18,6 +18,26 @@ Actions on every push to `main` (`.github/workflows/deploy.yml`).
 See [docs/deploy.md](docs/deploy.md) for the full deploy documentation.
 (Vercel was retired for this site on 2026-11-26.)
 
+## Uploading Demo Videos & Media
+
+Demo videos (`.mp4` / `.webm`) are **not committed to git**. They are gitignored
+because Git LFS bandwidth previously broke deploys. Upload them as assets of the
+public GitHub Release **`media-v1`**:
+
+```bash
+gh release upload media-v1 <name>.mp4 --repo dzianisv/VibeBrowserProductPage
+```
+
+Pages reference them as `/<name>.mp4`. `next.config.mjs` 307-redirects that to
+`https://dl.agentlabs.cc/media/<name>.mp4`, which serves the `media-v1` asset.
+Poster images go in `public/images/` and are committed. **Never upload a video
+that shows private information**: blur or cut it first, and check every frame.
+
+Use the script `scripts/demo-video.sh` (`prepare` to crop/blur/encode and write
+poster + 1 fps audit frames, then `upload` to publish and verify) and follow the
+agent skill [.opencode/skills/content-video/SKILL.md](.opencode/skills/content-video/SKILL.md).
+Full guide: [docs/media-upload.md](docs/media-upload.md).
+
 ## Build your app
 
 Continue building your app on:
@@ -101,4 +121,7 @@ CREATE TABLE vibebrowser_waitlist (
 
 ## Git LFS
 
-Git LFS is enabled for video files.
+Git LFS is **no longer used** for video files. Demo videos are served from the
+`media-v1` GitHub Release via `dl.agentlabs.cc`, and CI
+(`scripts/check-no-lfs.sh`) fails if LFS tracking is reintroduced. See
+[docs/media-upload.md](docs/media-upload.md).

@@ -173,3 +173,10 @@ opencode.agentlabs.cc ships when `OpenCodeMobileSite/**` changes, or via
 
 Do not deploy agentlabs.cc from this repo. That apex is owned by
 VibeTechnologies/AgentPod-Web.
+
+## Demo videos and media
+
+Demo videos are not committed to git. They are uploaded as assets of the public
+`media-v1` GitHub Release and served via `dl.agentlabs.cc`. See
+[media-upload.md](media-upload.md) for encoding, the privacy checklist, the
+upload command, and post-upload checks.
