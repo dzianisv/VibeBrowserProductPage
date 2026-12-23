@@ -22,6 +22,22 @@ git config user.email "2119348+dzianisv@users.noreply.github.com"
 - **Domain/DNS Operations**: See @docs/domain-management.md for Spaceship registrar and DNS procedures.
 - **Growth Hacking**: All experiments, GA4 analytics findings, and optimization work tracked in [GitHub Issue #8](https://github.com/dzianisv/vibebrowser-pitch/issues/8). Update with comments when running experiments or discovering new insights.
 
+## Demo Videos & Media
+
+Do not rediscover this flow. Demo videos (`.mp4` / `.webm`) are **never
+committed** and **never stored in Git LFS**. They are assets of the public
+GitHub Release `media-v1`, served through `https://dl.agentlabs.cc/media/<name>`
+(pages link `/<name>.mp4`, which 307-redirects there).
+
+- **Script**: `scripts/demo-video.sh prepare <in> <out.mp4> [--crop ...] [--blur ...]`
+  encodes, writes the poster and 1 fps audit frames.
+  `scripts/demo-video.sh upload <file> --confirm-privacy-reviewed` publishes and verifies.
+- **Skill**: `.opencode/skills/content-video/SKILL.md` is the step-by-step workflow.
+- **Guide**: `docs/media-upload.md` is the full reference.
+- **Privacy is mandatory**: `media-v1` is public. Blur or crop every private
+  detail, review every audit frame, and upload only with the owner's approval.
+- Never overwrite an existing asset name (the CDN caches `immutable` for 1 year). Use a new versioned name.
+
 ## Definition of Done
 
 A task, issue, PR, blog post, or growth change is **not complete** at any of these
