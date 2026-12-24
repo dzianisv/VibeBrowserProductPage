@@ -131,7 +131,7 @@ const jsonLd = {
       name: 'Starter',
       price: '0',
       priceCurrency: 'USD',
-      description: 'On-device AI with Gemma 4 (coming in 1.1.42; WebGPU, one-time 3.13 GB download)',
+      description: 'On-device AI with Gemma 4 (WebGPU, one-time 3.13 GB download)',
     },
     {
       '@type': 'Offer',
