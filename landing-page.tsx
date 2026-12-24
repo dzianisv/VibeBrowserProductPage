@@ -140,7 +140,7 @@ export default function Component() {
             className="inline-flex items-center gap-2 self-center lg:self-start rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100 transition-colors"
           >
             <Cpu className="w-3.5 h-3.5" />
-            Coming in 1.1.42: runs offline with Gemma 4 — private, free, no account
+            Runs offline with Gemma 4 — private, free, no account
           </a>
 
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl lg:text-4xl xl:text-5xl">
@@ -369,7 +369,7 @@ export default function Component() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           <div className="flex flex-col gap-5 text-center lg:text-left">
             <span className="inline-flex items-center gap-2 self-center lg:self-start rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700 border border-purple-200">
-              <Cpu className="w-4 h-4" /> Coming in 1.1.42
+              <Cpu className="w-4 h-4" /> On-device Gemma 4
             </span>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
               Runs offline with Gemma 4: private, free, no account
@@ -671,7 +671,7 @@ export default function Component() {
               </div>
               <h3 className="text-xl font-bold mb-2">Gemma 4 offline</h3>
               <p className="text-sm text-muted-foreground">
-                Coming in 1.1.42: Gemma 4 runs on your device via WebGPU after a one-time 3.13 GB download. No account and no API key. Anonymous usage stats are still sent.
+                Gemma 4 runs on your device via WebGPU after a one-time 3.13 GB download. No account and no API key. Anonymous usage stats are still sent.
                 <a href="#on-device" className="text-purple-700 hover:text-purple-800 font-medium"> How it works →</a>
               </p>
             </CardContent>
