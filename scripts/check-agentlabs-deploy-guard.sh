@@ -6,12 +6,11 @@
 # target that Vercel project.
 #
 # Distinction — do not collapse these:
-#   .github/workflows/deploy-opencode-mobile-site.yml legitimately uses
-#   AGENTLABS_VERCEL_TOKEN and AGENTLABS_VERCEL_ORG_ID. That job deploys a
-#   DIFFERENT Vercel project (opencode.agentlabs.cc via
-#   vars.OPENCODE_VERCEL_PROJECT_ID) under the same team token. This guard keys
-#   off the apex project id and the apex project-id secret, NOT the shared
-#   token/org secrets. A hit on TOKEN or ORG_ID alone is not a failure.
+#   .github/workflows/deploy-opencode-mobile-site.yml deploys
+#   opencode.agentlabs.cc as the Cloudflare Worker `opencode-mobile-site`.
+#   This guard keys off the apex project id and the apex project-id secret,
+#   NOT leftover Vercel TOKEN / ORG_ID secrets. A hit on TOKEN or ORG_ID
+#   alone is not a failure.
 #
 # Patterns are fixed strings (grep -F) and the search root is .github/workflows
 # only, so this script's own source does not self-trigger.

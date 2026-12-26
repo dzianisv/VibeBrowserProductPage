@@ -24,63 +24,58 @@ Do not add a deploy job for it. `scripts/check-agentlabs-deploy-guard.sh`
 project-id secret, the apex project id, a `deploy-agentlabs` job, or the apex
 hostname in a `vercel ... --prod` deploy / alias command.
 
-This repo **does** still deploy https://opencode.agentlabs.cc. That is a
-different Vercel project, from `.github/workflows/deploy-opencode-mobile-site.yml`,
-not from `deploy.yml`. It was not part of the vibebrowser.app migration.
+This repo **does** still deploy https://opencode.agentlabs.cc. That site is
+the Cloudflare Worker `opencode-mobile-site`, built from `OpenCodeMobileSite/`
+with the same OpenNext adapter, from
+`.github/workflows/deploy-opencode-mobile-site.yml` (not from `deploy.yml`).
 
 | Site | Host | Root dir | CI job | Secrets |
 |------|------|----------|--------|---------|
 | https://www.vibebrowser.app (+ apex, enterprise, teams, status, incognito) | Cloudflare Worker `vibebrowser-web` (account `c52033a95d560a9a183b016ceb1c107a`) | repo root | `deploy-production` in `deploy.yml` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
-| https://opencode.agentlabs.cc | Vercel project (`vars.OPENCODE_VERCEL_PROJECT_ID`), team `bison-s-projects` (`team_b6V25Bg4KWMiEIfaa5s3nmFX`) | `OpenCodeMobileSite` | `deploy` in `deploy-opencode-mobile-site.yml` | `AGENTLABS_VERCEL_TOKEN`, `AGENTLABS_VERCEL_ORG_ID` |
+| https://opencode.agentlabs.cc | Cloudflare Worker `opencode-mobile-site` (same account) | `OpenCodeMobileSite` | `deploy` in `deploy-opencode-mobile-site.yml` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 
 ## Accounts & where credentials live (read this first)
 
-- **Cloudflare** (vibebrowser.app): one account, `c52033a95d560a9a183b016ceb1c107a`;
-  zone `vibebrowser.app` = `9f10b94c3422f57d10cc11c8539c0e6b`. The API token of
-  record is the GitHub Actions secret `CLOUDFLARE_API_TOKEN`; its backup copy
-  lives in Bitwarden Secrets Manager, project `shared_infra`, key
-  `CLOUDFLARE_API_TOKEN`. Note: that token can deploy Workers and edit DNS,
-  but the account-level Workers Domains API rejects it — attach custom
-  domains via the **zone-level** endpoint
-  (`PUT /zones/{zone_id}/workers/domains`) or the dashboard.
+- **Cloudflare** (vibebrowser.app and opencode.agentlabs.cc): one account,
+  `c52033a95d560a9a183b016ceb1c107a`; zone `vibebrowser.app` =
+  `9f10b94c3422f57d10cc11c8539c0e6b`. The API token of record is the GitHub
+  Actions secret `CLOUDFLARE_API_TOKEN`; its backup copy lives in Bitwarden
+  Secrets Manager, project `shared_infra`, key `CLOUDFLARE_API_TOKEN`. Note:
+  that token can deploy Workers and edit DNS, but the account-level Workers
+  Domains API rejects it — attach custom domains via the **zone-level**
+  endpoint (`PUT /zones/{zone_id}/workers/domains`) or the dashboard.
+  Custom domain `opencode.agentlabs.cc` attaches to Worker
+  `opencode-mobile-site` on the `agentlabs.cc` zone (same zone-level
+  Workers Domains API / dashboard path).
 - **Worker runtime secrets** are set on the Worker itself, not in GitHub:
-  `BREVO_API_KEY` and `WAITLIST_SNAPSHOT_TOKEN` (`wrangler secret put`).
-  `BREVO_LIST_ID=3` is a plain var in `wrangler.jsonc`. The snapshot token's
-  backup is in Bitwarden Secrets Manager (`shared_infra`,
+  `BREVO_API_KEY` (`wrangler secret put`) on both Workers, and
+  `WAITLIST_SNAPSHOT_TOKEN` on `vibebrowser-web`.
+  `BREVO_LIST_ID=3` is a plain var in the root `wrangler.jsonc`.
+  `OpenCodeMobileSite/wrangler.jsonc` sets `BREVO_OPENCODE_BETA_LIST_ID=4`
+  and `BREVO_OPENCODE_IOS_LIST_ID=6`. Set the OpenCode Worker secret with
+  `wrangler secret put BREVO_API_KEY --name opencode-mobile-site`.
+  The snapshot token's backup is in Bitwarden Secrets Manager (`shared_infra`,
   `VIBEBROWSER_WAITLIST_SNAPSHOT_TOKEN`) and the same value is the GitHub
   secret `WAITLIST_SNAPSHOT_TOKEN` used by the daily snapshot workflow —
   rotate all three together.
-- **Vercel** (opencode.agentlabs.cc only): team **`bison-s-projects`** /
-  `team_b6V25Bg4KWMiEIfaa5s3nmFX`, the **bison** account
-  (`vibeteaichnologies@gmail.com`), a Hobby plan. `dzianisv` is NOT a member,
-  so that site ships **only via its CI workflow**. The retired vibebrowser.app
-  Vercel project lived in team `dzianisvs-projects`; its `VERCEL_*` GitHub
-  secrets are unused by any workflow now and can be deleted.
+- **Vercel**: no site in this repo deploys to Vercel anymore. The retired
+  vibebrowser.app Vercel project lived in team `dzianisvs-projects`; leftover
+  `VERCEL_*` / `AGENTLABS_VERCEL_*` GitHub secrets are unused by any workflow
+  now and can be deleted.
 
 ## GitHub secrets
 
 Set on the repo (`gh secret list`):
 
-- `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — vibebrowser.app Worker deploy.
+- `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — Worker deploys for
+  vibebrowser.app and opencode.agentlabs.cc.
 - `INDEXNOW_KEY` — post-deploy IndexNow ping (also used by the snapshot workflow).
 - `WAITLIST_SNAPSHOT_TOKEN` — auth for `/api/waitlist/count` (snapshot workflow).
-- `BREVO_API_KEY` — used by the waitlist snapshot/stats scripts.
-- `AGENTLABS_VERCEL_TOKEN` — no-expiration token from the **bison** Vercel account
-  (Account → Settings → Tokens). Still required: opencode.agentlabs.cc deploys
-  with this token.
-- `AGENTLABS_VERCEL_ORG_ID` = `team_b6V25Bg4KWMiEIfaa5s3nmFX` — still required by
-  the opencode.agentlabs.cc deploy (same team, different project).
+- `BREVO_API_KEY` — used by the waitlist snapshot/stats scripts and by the
+  OpenCode Mobile post-deploy smoke test.
 - `AGENTLABS_VERCEL_PROJECT_ID` (`prj_aupLFb5NjTy7tomL9DYmHjlTt84T`) is the apex
   `agentlabs` project. **CI no longer uses it.** Do not reference it from a
-  workflow. The guard script fails the build if you do. opencode uses
-  `vars.OPENCODE_VERCEL_PROJECT_ID` instead.
-
-To rotate the bison team token (opencode.agentlabs.cc):
-
-```bash
-# create a new token in the bison Vercel account, then:
-printf '%s' '<new-token>' | gh secret set AGENTLABS_VERCEL_TOKEN --repo dzianisv/VibeBrowserProductPage
-```
+  workflow. The guard script fails the build if you do.
 
 ## How a deploy works
 
@@ -97,9 +92,20 @@ npx wrangler deploy                           # upload Worker + assets, using wr
 # then: production smoke test (homepage) + IndexNow ping
 ```
 
-opencode.agentlabs.cc uses the Vercel prebuilt flow with `AGENTLABS_VERCEL_TOKEN`,
-`AGENTLABS_VERCEL_ORG_ID`, and `vars.OPENCODE_VERCEL_PROJECT_ID`. It does not use
-`AGENTLABS_VERCEL_PROJECT_ID`.
+opencode.agentlabs.cc (`deploy` in `deploy-opencode-mobile-site.yml`) runs:
+
+```bash
+npm ci                                                    # in OpenCodeMobileSite/
+rm -rf node_modules/sharp node_modules/@img               # same OpenNext/esbuild constraint as the root site
+node scripts/media-assets.cjs fetch opencode-mobile       # from the repo root
+npx opennextjs-cloudflare build                           # in OpenCodeMobileSite/ -> .open-next/
+node scripts/media-assets.cjs verify opencode-mobile      # pointer guard over OpenCodeMobileSite/.open-next/assets
+npx wrangler deploy                                       # in OpenCodeMobileSite/, using its wrangler.jsonc
+# then: smoke test pages, headers, /api/beta-signup (list 4), /api/ios-waitlist (list 6)
+```
+
+`NEXT_PRIVATE_MINIMAL_MODE` is not set for this Worker: `OpenCodeMobileSite/`
+has no `proxy.ts` or `middleware.ts`.
 
 ### Cloudflare build gotchas (each one cost a failed deploy — keep them)
 
@@ -169,7 +175,17 @@ npx opennextjs-cloudflare build && npx wrangler deploy
 ```
 
 opencode.agentlabs.cc ships when `OpenCodeMobileSite/**` changes, or via
-`workflow_dispatch` on `deploy-opencode-mobile-site.yml`.
+`workflow_dispatch` on `deploy-opencode-mobile-site.yml`. Manual deploy from
+`OpenCodeMobileSite/`:
+
+```bash
+export CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=c52033a95d560a9a183b016ceb1c107a
+npm ci && rm -rf node_modules/sharp node_modules/@img
+node ../scripts/media-assets.cjs fetch opencode-mobile
+npx opennextjs-cloudflare build
+node ../scripts/media-assets.cjs verify opencode-mobile
+npx wrangler deploy
+```
 
 Do not deploy agentlabs.cc from this repo. That apex is owned by
 VibeTechnologies/AgentPod-Web.

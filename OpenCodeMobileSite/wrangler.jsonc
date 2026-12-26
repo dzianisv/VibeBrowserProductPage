@@ -1,0 +1,30 @@
+{
+  // OpenCode Mobile marketing site (opencode.agentlabs.cc) — Next.js app
+  // deployed as a Cloudflare Worker via OpenNext (@opennextjs/cloudflare).
+  // Custom domain opencode.agentlabs.cc is attached to Worker
+  // `opencode-mobile-site` (see docs/deploy.md). Runtime Worker secret
+  // BREVO_API_KEY is set via:
+  //   wrangler secret put BREVO_API_KEY --name opencode-mobile-site
+  // and is never committed.
+  "name": "opencode-mobile-site",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "images": {
+    "binding": "IMAGES"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    // Confirmed live Brevo lists: `opencode beta` (4) and
+    // `opencode iOS waitlist` (6).
+    "BREVO_OPENCODE_BETA_LIST_ID": "4",
+    "BREVO_OPENCODE_IOS_LIST_ID": "6"
+  }
+}

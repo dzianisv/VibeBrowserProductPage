@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
+import { privacyPolicyHtml } from '@/content/privacy-policy'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -15,12 +14,9 @@ export const metadata: Metadata = {
 }
 
 export default function PrivacyPage() {
-  const policyPath = path.join(process.cwd(), 'content/privacy-policy.html')
-  const policyHtml = readFileSync(policyPath, 'utf8')
-
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16">
-      {/* Override the inline HTML colors from the standalone file with dark theme */}
+      {/* Override the inline HTML colors from the bundled policy document with dark theme */}
       <style>{`
         .privacy-content body { color: inherit; background: transparent; }
         .privacy-content header { border-bottom-color: #3B82F6; }
@@ -41,7 +37,7 @@ export default function PrivacyPage() {
       `}</style>
       <div
         className="privacy-content"
-        dangerouslySetInnerHTML={{ __html: policyHtml }}
+        dangerouslySetInnerHTML={{ __html: privacyPolicyHtml }}
       />
     </div>
   )
