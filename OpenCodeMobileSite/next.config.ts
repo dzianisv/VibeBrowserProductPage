@@ -2,7 +2,8 @@ import type { NextConfig } from 'next'
 import path from 'node:path'
 
 const nextConfig: NextConfig = {
-  // Static export disabled — using Vercel SSR so robots.txt and sitemap work normally
+  // Static export disabled — using Cloudflare Worker / OpenNext SSR so
+  // robots.txt, sitemap, headers(), and the waitlist API routes work normally
   turbopack: {
     root: path.resolve(import.meta.dirname),
   },

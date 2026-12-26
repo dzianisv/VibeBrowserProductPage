@@ -112,7 +112,10 @@ const APPS = {
       'OpenCodeMobileSite/public/media/video/cua-showcase-10x.mp4',
       'OpenCodeMobileSite/public/media/video/cua-showcase-10x.webm',
     ],
-    outputDirs: ['OpenCodeMobileSite/.vercel/output'],
+    // Build output of the OpenCode Mobile site. Since the Cloudflare
+    // OpenNext migration this is the OpenNext bundle's static-assets dir
+    // (was OpenCodeMobileSite/.vercel/output under the retired Vercel build).
+    outputDirs: ['OpenCodeMobileSite/.open-next/assets'],
   },
 }
 

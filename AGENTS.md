@@ -90,12 +90,12 @@ do not re-add a deploy job — `scripts/check-agentlabs-deploy-guard.sh` fails C
 if one comes back.
 
 **opencode.agentlabs.cc** is still deployed from this repo by
-`.github/workflows/deploy-opencode-mobile-site.yml` (bison team token
-`AGENTLABS_VERCEL_TOKEN` / `AGENTLABS_VERCEL_ORG_ID`, different project
-`vars.OPENCODE_VERCEL_PROJECT_ID`).
+`.github/workflows/deploy-opencode-mobile-site.yml`. That site is the
+Cloudflare Worker `opencode-mobile-site`, built from `OpenCodeMobileSite/`
+with the OpenNext adapter, using `CLOUDFLARE_API_TOKEN` /
+`CLOUDFLARE_ACCOUNT_ID`.
 
-To ship vibebrowser.app: **push to `main`**. (The local `vercel` CLI is only
-relevant to the bison-team sites, which `dzianisv` cannot reach anyway.)
+To ship vibebrowser.app: **push to `main`**.
 
 See **[docs/deploy.md](docs/deploy.md)** for full details, secrets, token rotation,
 and the Tailwind `shared/` gotcha.
