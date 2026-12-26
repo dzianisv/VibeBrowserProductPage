@@ -13,6 +13,10 @@ git config user.name "Den"
 git config user.email "2119348+dzianisv@users.noreply.github.com"
 ```
 
+## Secrets
+
+For runtime secrets, use the `secretsctl` skill against Bitwarden Secrets Manager project `vibebrowser`. Prefer `secretsctl run -- <cmd>` (or `list --keys` / `check`) so values never enter chat, commits, PRs, or logs, and treat the store as read-only unless the owner asks for a write.
+
 # Product Page
 
 ## Important References
